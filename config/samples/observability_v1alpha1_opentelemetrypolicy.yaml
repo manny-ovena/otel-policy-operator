@@ -1,0 +1,9 @@
+apiVersion: observability.invariantsolutions.ai/v1alpha1
+kind: OpenTelemetryPolicy
+metadata:
+  labels:
+    app.kubernetes.io/name: otel-policy-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: opentelemetrypolicy-sample
+spec:
+  # TODO(user): Add fields here
