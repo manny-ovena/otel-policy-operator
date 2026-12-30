@@ -1,13 +1,230 @@
 # otel-policy-operator
-// TODO(user): Add simple overview of use/purpose
+
+A Kubernetes operator that sends an application's metrics and logs to Grafana when you add a label to it.
+
+> **Status: design stage.** The API and controller are scaffolds. Unless a section says otherwise, the behavior described here is planned and does not work yet. See [Milestones](#milestones) for the order of work.
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+
+A platform team applies one cluster-scoped `OpenTelemetryPolicy`. The policy provides the observability stack, installing whatever the cluster does not already have, and holds the settings for collecting telemetry. App teams then opt in by labeling their workloads. They do not need to edit code, install agents or have access to the policy.
+
+```text
+             metrics
+labeled app ─────────► OpenTelemetry Collector ─────► Prometheus ─────► Grafana
+     │                        ▲          │                                 ▲
+     └────────────────────────┘          └──────────► Loki ────────────────┘
+               logs                         logs
+```
+
+Prometheus stores only metrics, so Loki is included to store logs.
+
+## Planned usage
+
+**1. The platform team applies a policy.** Every setting has a default, so a minimal policy is enough:
+
+```yaml
+apiVersion: observability.invariantsolutions.ai/v1alpha1
+kind: OpenTelemetryPolicy
+metadata:
+  name: standard
+spec:
+  instrumentation:
+    applicationType: aspnetcore
+```
+
+**2. An app team labels a Deployment**, in any namespace, with the name of the policy:
+
+```yaml
+metadata:
+  labels:
+    observability.invariantsolutions.ai/policy: standard
+    # Optional: overrides the policy's default application type
+    observability.invariantsolutions.ai/application-type: java
+```
+
+**3. The operator connects the app.** It annotates the Deployment's pod template so that the OpenTelemetry Operator injects the right agent. **This restarts the app's pods.** Removing the label reverses the change, which restarts them again.
+
+**4. The app's metrics and logs appear in Grafana**, on a dashboard for its application type. The policy's `status.grafanaURL` shows where to find it.
+
+## Infrastructure
+
+The stack has five components, set up in this order:
+
+| Component | Purpose |
+| --- | --- |
+| cert-manager | Issues the certificates that the OpenTelemetry Operator's webhooks need |
+| OpenTelemetry Operator | Runs the collectors and injects agents into apps |
+| Prometheus, with the Prometheus Operator | Stores metrics |
+| Loki | Stores logs |
+| Grafana | Displays metrics and logs |
+
+### Existing components are reused
+
+Before installing a component, the operator checks whether the cluster already has it.
+
+- **Not found:** the operator installs it from the upstream Helm chart, at a pinned version.
+- **Found:** installation is skipped. The operator does not upgrade, reconfigure or take ownership of it.
+- **Found more than once, or not reachable:** the operator does not guess. It reports the problem in the policy's status and waits for you to set `endpoint`.
+- **Outside the cluster:** set `mode: Existing` and `endpoint`, and nothing is installed.
+
+Installed components are marked with the policy that created them, so only that policy manages their settings and upgrades. Any other policy treats them as existing.
+
+An existing component must be able to accept the data:
+
+- **Prometheus** needs its remote-write receiver enabled, or `writeMode: Scrape` with the Prometheus Operator.
+- **Loki** must accept OTLP logs.
+- **Grafana** needs credentials in `authSecretRef`. The operator only adds data sources and dashboards.
+
+If a requirement is not met, the policy reports it and leaves the component unchanged.
+
+### Infrastructure is never removed
+
+Other workloads may come to depend on the stack, so the operator never uninstalls any of the five components, including ones it installed. Deleting a policy:
+
+- **Removes** what belongs only to that policy: its collectors, and the annotations on its labeled apps, which restarts them.
+- **Keeps** cert-manager, the OpenTelemetry Operator, Prometheus, Loki and Grafana, with their stored data, data sources and dashboards.
+
+To remove a component, uninstall it yourself once you know that nothing else uses it.
+
+## Policy properties
+
+All properties are under `spec`. Secrets are read from `infrastructure.namespace`.
+
+### `infrastructure`
+
+`<component>` is one of `certManager`, `openTelemetryOperator`, `prometheus`, `loki` or `grafana`.
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `namespace` | `observability` | Where components and collectors are installed |
+| `<component>.mode` | `Auto` | `Auto` reuses the component if found and installs it if not. `Existing` never installs it |
+| `<component>.version` | Pinned per operator release | Helm chart version to install |
+| `<component>.values` | None | Extra Helm values for the installation |
+| `prometheus.endpoint`, `loki.endpoint`, `grafana.endpoint` | Discovered | Address of an existing component |
+| `prometheus.authSecretRef`, `loki.authSecretRef`, `grafana.authSecretRef` | None | Credentials for an existing component |
+| `prometheus.writeMode` | `RemoteWrite` | `RemoteWrite` sends metrics to Prometheus. `Scrape` has Prometheus collect them through a ServiceMonitor |
+| `prometheus.retention`, `loki.retention` | `15d` | How long data is kept |
+| `prometheus.storageSize`, `loki.storageSize` | `20Gi` | Persistent volume size |
+| `prometheus.storageClassName`, `loki.storageClassName` | Cluster default | Storage class for the volume |
+| `grafana.adminSecretRef` | Generated | Administrator credentials |
+| `grafana.ingress` | Disabled | Exposes Grafana outside the cluster |
+
+`version`, `values`, `retention`, the storage settings, `adminSecretRef` and `ingress` apply only to components this policy installs.
+
+### Telemetry
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `instrumentation.applicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
+| `instrumentation.env` | None | Extra environment variables for the injected agent |
+| `collector.replicas` | `1` | Number of collector replicas |
+| `collector.resources` | Set by the operator | CPU and memory requests and limits |
+| `metrics.enabled` | `true` | Collects metrics |
+| `metrics.interval` | `60s` | How often apps export metrics |
+| `metrics.useStandardMetrics` | `true` | Keeps only the standard metrics for the application type, plus `include`. When `false`, keeps everything the agent emits |
+| `metrics.include` | None | Extra metric names to keep |
+| `metrics.exclude` | None | Metric names to drop. Takes priority over `include` |
+| `metrics.resourceAttributes` | None | Extra labels for every metric, such as team or environment |
+| `logs.enabled` | `true` | Collects logs |
+| `logs.source` | `Stdout` | `Stdout` reads container output through a collector on each node and works for any language. `OTLP` uses logs exported by the agent or SDK |
+| `logs.minSeverity` | None | Drops logs below this level. Logs with no recognizable level are kept |
+| `dashboards.enabled` | `true` | Creates Grafana dashboards |
+| `dashboards.folder` | `OpenTelemetry` | Grafana folder for the dashboards |
+
+### Status
+
+| Property | Description |
+| --- | --- |
+| `conditions` | One condition per component, plus an overall `Ready` |
+| `infrastructure` | Whether each component was installed or reused, and its address |
+| `matchedWorkloads` | Number of workloads using the policy |
+| `grafanaURL` | Address of Grafana |
+
+### Full example
+
+This policy reuses an existing Prometheus and customizes the rest:
+
+```yaml
+apiVersion: observability.invariantsolutions.ai/v1alpha1
+kind: OpenTelemetryPolicy
+metadata:
+  name: production
+spec:
+  infrastructure:
+    namespace: observability
+    prometheus:
+      mode: Existing
+      endpoint: https://prometheus.example.com
+      authSecretRef:
+        name: prometheus-credentials
+    loki:
+      retention: 30d
+      storageSize: 100Gi
+    grafana:
+      adminSecretRef:
+        name: grafana-admin
+  instrumentation:
+    applicationType: aspnetcore
+  collector:
+    replicas: 2
+  metrics:
+    interval: 30s
+    include:
+      - orders.processed
+    exclude:
+      - kestrel.queued_requests
+    resourceAttributes:
+      environment: production
+  logs:
+    minSeverity: Warning
+  dashboards:
+    folder: Production
+```
+
+## Application types
+
+The application type selects the agent, the standard metrics and the Grafana dashboard. Every dashboard also has a logs panel.
+
+| Type | Standard metrics |
+| --- | --- |
+| `aspnetcore` | `http.server.request.duration`, `http.server.active_requests`, `kestrel.active_connections`, `kestrel.connection.duration`, `kestrel.queued_requests`, `kestrel.rejected_connections`, `aspnetcore.diagnostics.exceptions`, plus everything in `dotnet` |
+| `dotnet` | `dotnet.process.cpu.time`, `dotnet.process.memory.working_set`, `dotnet.gc.collections`, `dotnet.gc.pause.time`, `dotnet.gc.last_collection.heap.size`, `dotnet.thread_pool.thread.count`, `dotnet.thread_pool.queue.length`, `dotnet.exceptions`, `http.client.request.duration` |
+| `java` | `jvm.memory.used`, `jvm.memory.limit`, `jvm.gc.duration`, `jvm.thread.count`, `jvm.cpu.recent_utilization`, `http.server.request.duration` |
+| `nodejs` | `nodejs.eventloop.delay.p99`, `nodejs.eventloop.utilization`, `v8js.gc.duration`, `v8js.memory.heap.used`, `http.server.request.duration` |
+| `python` | `process.cpu.utilization`, `process.memory.usage`, `cpython.gc.collections`, `http.server.request.duration` |
+| `sdk` | For apps that already use an OpenTelemetry SDK. Only the export settings are injected, and all metrics are kept |
+
+Names follow the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/). Two things affect what you see:
+
+- **Prometheus may show different names**, for example `http_server_request_duration_seconds`.
+- **Older runtimes and agents may use older names.** For example, the `dotnet.*` runtime metrics are built into .NET 9 and later, while .NET 8 apps report `process.runtime.dotnet.*`. The operator will map each supported version to the same dashboard.
+
+## Milestones
+
+- [ ] **1. Policy API.** Make the policy cluster-scoped, and add its fields, validation, defaults and sample. *Done when invalid policies are rejected.*
+- [ ] **2. Infrastructure.** Detect and reuse existing components, and install missing ones. *Done when an empty Kind cluster reaches `Ready`, a cluster with an existing Prometheus keeps it unchanged, and deleting the policy removes no component.*
+- [ ] **3. ASP.NET Core metrics, end to end.** Label, agent injection, standard metrics and dashboard. *Done when labeling a sample app fills its dashboard, and removing the label restores the app.*
+- [ ] **4. Logs.** Collect logs into Loki. *Done when the sample app's logs appear beside its metrics.*
+- [ ] **5. More application types.** `dotnet`, `java`, `nodejs`, `python` and `sdk`. *Done when each has a tested sample and dashboard.*
+- [ ] **6. Production readiness.** Upgrades, authentication, TLS, and support for StatefulSets and DaemonSets. *Done when an upgrade keeps stored data.*
+- [ ] **7. Release.** End-to-end tests, published Helm chart and upgrade notes. *Done when a clean install works from the published chart.*
+
+### Not planned
+
+- Distributed tracing
+- Sending telemetry between clusters
+- Backing up Prometheus or Loki data
+
+## Security
+
+Installing this stack requires creating CRDs, cluster roles and webhooks, so the operator will need permissions close to cluster-admin. Policies are cluster-scoped so that only people with a cluster-level role can trigger installations. Limit who can create or edit them.
 
 ## Getting Started
 
+These steps build and deploy the current scaffold, which does not yet act on policies.
+
 ### Prerequisites
-- go version v1.24.6+
+- go version v1.26.0+
 - docker version 17.03+.
 - kubectl version v1.11.3+.
 - Access to a Kubernetes v1.11.3+ cluster.
@@ -93,6 +310,17 @@ kubectl apply -f https://raw.githubusercontent.com/<org>/otel-policy-operator/<t
 ```
 
 ### By providing a Helm Chart
+
+The operator's chart is kept in this repository so that it stays in step with the CRDs and permissions. It installs only the operator. The observability stack is installed later, when a policy is applied.
+
+**Planned:** each release will publish the chart to GitHub Container Registry with the same version as the operator image:
+
+```sh
+helm install otel-policy-operator oci://ghcr.io/<org>/charts/otel-policy-operator \
+  --version <version> --namespace otel-policy-operator-system --create-namespace
+```
+
+**To generate the chart yourself:**
 
 1. Build the chart using the optional helm plugin
 
