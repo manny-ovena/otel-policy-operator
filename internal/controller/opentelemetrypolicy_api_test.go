@@ -71,7 +71,7 @@ var _ = Describe("OpenTelemetryPolicy API", func() {
 		}
 		Expect(infra.Grafana.Ingress).To(BeNil())
 
-		Expect(spec.Instrumentation.ApplicationType).To(BeEmpty())
+		Expect(spec.Instrumentation.DefaultApplicationType).To(BeEmpty())
 		Expect(spec.Collector.Replicas).To(HaveValue(BeEquivalentTo(1)))
 		Expect(spec.Collector.Resources).To(BeNil())
 		Expect(spec.Metrics.Enabled).To(HaveValue(BeTrue()))
@@ -121,7 +121,7 @@ infrastructure:
     adminSecretRef:
       name: grafana-admin
 instrumentation:
-  applicationType: aspnetcore
+  defaultApplicationType: aspnetcore
 collector:
   replicas: 2
 metrics:
@@ -170,7 +170,8 @@ collector: {resources: {requests: {cpu: 100m}, limits: {memory: 1Gi}}}`),
 		Entry("a negative storage size", `infrastructure: {loki: {storageSize: -1}}`, "must be greater than 0"),
 		Entry("an invalid storage class name",
 			`infrastructure: {loki: {storageClassName: Not_Valid}}`, "loki.storageClassName"),
-		Entry("an unknown application type", `instrumentation: {applicationType: cobol}`, "applicationType"),
+		Entry("an unknown application type",
+			`instrumentation: {defaultApplicationType: cobol}`, "instrumentation.defaultApplicationType"),
 		Entry("duplicate variables", `instrumentation: {env: [{name: A}, {name: A}]}`, "instrumentation.env"),
 		Entry("zero replicas", `collector: {replicas: 0}`, "collector.replicas"),
 		Entry("a zero interval", `metrics: {interval: 0s}`, "metrics.interval"),

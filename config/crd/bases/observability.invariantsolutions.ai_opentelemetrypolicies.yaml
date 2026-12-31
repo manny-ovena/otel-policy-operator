@@ -432,8 +432,9 @@ spec:
                 description: instrumentation configures the agents injected into labeled
                   apps.
                 properties:
-                  applicationType:
-                    description: applicationType is the default application type.
+                  defaultApplicationType:
+                    description: |-
+                      defaultApplicationType is used for labeled apps that do not set their own application type.
                       Required unless every labeled app sets its own.
                     enum:
                     - aspnetcore

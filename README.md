@@ -29,7 +29,7 @@ metadata:
   name: standard
 spec:
   instrumentation:
-    applicationType: aspnetcore
+    defaultApplicationType: aspnetcore
 ```
 
 **2. An app team labels a Deployment**, in any namespace, with the name of the policy:
@@ -164,7 +164,7 @@ spec:
       adminSecretRef:
         name: grafana-admin
   instrumentation:
-    applicationType: aspnetcore
+    defaultApplicationType: aspnetcore
   collector:
     replicas: 2
   metrics:

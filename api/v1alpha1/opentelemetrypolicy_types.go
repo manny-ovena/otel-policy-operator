@@ -252,9 +252,10 @@ const (
 
 // Instrumentation configures the agents injected into labeled apps.
 type Instrumentation struct {
-	// applicationType is the default application type. Required unless every labeled app sets its own.
+	// defaultApplicationType is used for labeled apps that do not set their own application type.
+	// Required unless every labeled app sets its own.
 	// +optional
-	ApplicationType ApplicationType `json:"applicationType,omitempty"`
+	DefaultApplicationType ApplicationType `json:"defaultApplicationType,omitempty"`
 
 	// env holds extra environment variables for the injected agent.
 	// +optional
