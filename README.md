@@ -2,7 +2,7 @@
 
 A Kubernetes operator that sends an application's metrics and logs to Grafana when you add a label to it.
 
-> **Status: design stage.** The API and controller are scaffolds. Unless a section says otherwise, the behavior described here is planned and does not work yet. See [Milestones](#milestones) for the order of work.
+> **Status: design stage.** The policy API is defined, but the controller is still a scaffold. Unless a section says otherwise, the behavior described here is planned and does not work yet. See [Milestones](#milestones) for the order of work.
 
 ## Description
 

@@ -32,16 +32,12 @@ import (
 
 var _ = Describe("OpenTelemetryPolicy Controller", func() {
 	Context("When reconciling a resource", func() {
-		const (
-			resourceName      = "test-resource"
-			resourceNamespace = "default"
-		)
+		const resourceName = "test-resource"
 
 		ctx := context.Background()
 
 		typeNamespacedName := types.NamespacedName{
-			Name:      resourceName,
-			Namespace: resourceNamespace,
+			Name: resourceName,
 		}
 		opentelemetrypolicy := &observabilityv1alpha1.OpenTelemetryPolicy{}
 
@@ -51,8 +47,7 @@ var _ = Describe("OpenTelemetryPolicy Controller", func() {
 			if err != nil && errors.IsNotFound(err) {
 				resource := &observabilityv1alpha1.OpenTelemetryPolicy{
 					ObjectMeta: metav1.ObjectMeta{
-						Name:      resourceName,
-						Namespace: resourceNamespace,
+						Name: resourceName,
 					},
 					// TODO(user): Specify other spec details if needed.
 				}
