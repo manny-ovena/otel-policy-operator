@@ -14,7 +14,17 @@ spec:
     singular: opentelemetrypolicy
   scope: Cluster
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .status.grafanaURL
+      name: Grafana
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: OpenTelemetryPolicy is the Schema for the opentelemetrypolicies
@@ -40,24 +50,647 @@ spec:
           spec:
             description: spec defines the desired state of OpenTelemetryPolicy
             properties:
-              foo:
-                description: foo is an example field of OpenTelemetryPolicy. Edit
-                  opentelemetrypolicy_types.go to remove/update
-                type: string
+              collector:
+                default: {}
+                description: collector configures the OpenTelemetry Collector.
+                properties:
+                  replicas:
+                    default: 1
+                    description: replicas is the number of collector replicas.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  resources:
+                    description: resources are the CPU and memory requests and limits.
+                      Set by the operator when omitted.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                type: object
+              dashboards:
+                default: {}
+                description: dashboards configures the Grafana dashboards.
+                properties:
+                  enabled:
+                    default: true
+                    description: enabled turns dashboard creation on or off.
+                    type: boolean
+                  folder:
+                    default: OpenTelemetry
+                    description: folder is the Grafana folder for the dashboards.
+                    minLength: 1
+                    type: string
+                type: object
+              infrastructure:
+                default: {}
+                description: infrastructure configures the observability stack.
+                properties:
+                  certManager:
+                    default: {}
+                    description: certManager issues the certificates that the OpenTelemetry
+                      Operator's webhooks need.
+                    properties:
+                      mode:
+                        default: Auto
+                        description: mode is Auto to reuse the component if found
+                          and install it if not, or Existing to never install it.
+                        enum:
+                        - Auto
+                        - Existing
+                        type: string
+                      values:
+                        description: values are extra Helm values for the installation.
+                          Do not put credentials here.
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      version:
+                        description: version is the Helm chart version to install.
+                          Defaults to the version pinned by the operator release.
+                        maxLength: 128
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        type: string
+                    type: object
+                  grafana:
+                    default: {}
+                    description: grafana displays metrics and logs.
+                    properties:
+                      adminSecretRef:
+                        description: adminSecretRef references the administrator credentials.
+                          Generated when omitted.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      authSecretRef:
+                        description: authSecretRef references the credentials for
+                          an existing component.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      endpoint:
+                        description: |-
+                          endpoint is the address of an existing component. Discovered when omitted.
+                          Required if the component is outside the cluster or cannot be discovered.
+                        maxLength: 2048
+                        pattern: ^https?://[^\s/?#]+\S*$
+                        type: string
+                      ingress:
+                        description: ingress exposes Grafana outside the cluster.
+                          Disabled when omitted.
+                        properties:
+                          className:
+                            description: className is the IngressClass to use. Uses
+                              the cluster default when omitted.
+                            maxLength: 253
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                          host:
+                            description: host is the DNS name that Grafana is served
+                              on.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                          tlsSecretName:
+                            description: tlsSecretName is the Secret with the TLS
+                              certificate for the host. TLS is off when omitted.
+                            maxLength: 253
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                        required:
+                        - host
+                        type: object
+                      mode:
+                        default: Auto
+                        description: mode is Auto to reuse the component if found
+                          and install it if not, or Existing to never install it.
+                        enum:
+                        - Auto
+                        - Existing
+                        type: string
+                      values:
+                        description: values are extra Helm values for the installation.
+                          Do not put credentials here.
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      version:
+                        description: version is the Helm chart version to install.
+                          Defaults to the version pinned by the operator release.
+                        maxLength: 128
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: authSecretRef is required when mode is Existing
+                      rule: '!has(self.mode) || self.mode != ''Existing'' || has(self.authSecretRef)'
+                  loki:
+                    default: {}
+                    description: loki stores logs.
+                    properties:
+                      authSecretRef:
+                        description: authSecretRef references the credentials for
+                          an existing component.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      endpoint:
+                        description: |-
+                          endpoint is the address of an existing component. Discovered when omitted.
+                          Required if the component is outside the cluster or cannot be discovered.
+                        maxLength: 2048
+                        pattern: ^https?://[^\s/?#]+\S*$
+                        type: string
+                      mode:
+                        default: Auto
+                        description: mode is Auto to reuse the component if found
+                          and install it if not, or Existing to never install it.
+                        enum:
+                        - Auto
+                        - Existing
+                        type: string
+                      retention:
+                        default: 15d
+                        description: retention is how long data is kept, in days (d),
+                          weeks (w) or years (y).
+                        maxLength: 16
+                        pattern: ^[1-9][0-9]*[dwy]$
+                        type: string
+                      storageClassName:
+                        description: storageClassName is the storage class for the
+                          volume. Uses the cluster default when omitted.
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                        type: string
+                      storageSize:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        default: 20Gi
+                        description: storageSize is the persistent volume size.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                        x-kubernetes-validations:
+                        - message: storageSize must be greater than 0
+                          rule: quantity(string(self)).isGreaterThan(quantity('0'))
+                      values:
+                        description: values are extra Helm values for the installation.
+                          Do not put credentials here.
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      version:
+                        description: version is the Helm chart version to install.
+                          Defaults to the version pinned by the operator release.
+                        maxLength: 128
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        type: string
+                    type: object
+                  namespace:
+                    default: observability
+                    description: namespace is where components and collectors are
+                      installed. Secrets are read from it.
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                  openTelemetryOperator:
+                    default: {}
+                    description: openTelemetryOperator runs the collectors and injects
+                      agents into apps.
+                    properties:
+                      mode:
+                        default: Auto
+                        description: mode is Auto to reuse the component if found
+                          and install it if not, or Existing to never install it.
+                        enum:
+                        - Auto
+                        - Existing
+                        type: string
+                      values:
+                        description: values are extra Helm values for the installation.
+                          Do not put credentials here.
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      version:
+                        description: version is the Helm chart version to install.
+                          Defaults to the version pinned by the operator release.
+                        maxLength: 128
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        type: string
+                    type: object
+                  prometheus:
+                    default: {}
+                    description: prometheus stores metrics.
+                    properties:
+                      authSecretRef:
+                        description: authSecretRef references the credentials for
+                          an existing component.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      endpoint:
+                        description: |-
+                          endpoint is the address of an existing component. Discovered when omitted.
+                          Required if the component is outside the cluster or cannot be discovered.
+                        maxLength: 2048
+                        pattern: ^https?://[^\s/?#]+\S*$
+                        type: string
+                      mode:
+                        default: Auto
+                        description: mode is Auto to reuse the component if found
+                          and install it if not, or Existing to never install it.
+                        enum:
+                        - Auto
+                        - Existing
+                        type: string
+                      retention:
+                        default: 15d
+                        description: retention is how long data is kept, in days (d),
+                          weeks (w) or years (y).
+                        maxLength: 16
+                        pattern: ^[1-9][0-9]*[dwy]$
+                        type: string
+                      storageClassName:
+                        description: storageClassName is the storage class for the
+                          volume. Uses the cluster default when omitted.
+                        maxLength: 253
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                        type: string
+                      storageSize:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        default: 20Gi
+                        description: storageSize is the persistent volume size.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                        x-kubernetes-validations:
+                        - message: storageSize must be greater than 0
+                          rule: quantity(string(self)).isGreaterThan(quantity('0'))
+                      values:
+                        description: values are extra Helm values for the installation.
+                          Do not put credentials here.
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                      version:
+                        description: version is the Helm chart version to install.
+                          Defaults to the version pinned by the operator release.
+                        maxLength: 128
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        type: string
+                      writeMode:
+                        default: RemoteWrite
+                        description: writeMode is RemoteWrite to send metrics to Prometheus,
+                          or Scrape to have it collect them through a ServiceMonitor.
+                        enum:
+                        - RemoteWrite
+                        - Scrape
+                        type: string
+                    type: object
+                type: object
+              instrumentation:
+                default: {}
+                description: instrumentation configures the agents injected into labeled
+                  apps.
+                properties:
+                  defaultApplicationType:
+                    description: |-
+                      defaultApplicationType is used for labeled apps that do not set their own application type.
+                      Required unless every labeled app sets its own.
+                    enum:
+                    - aspnetcore
+                    - dotnet
+                    - java
+                    - nodejs
+                    - python
+                    - sdk
+                    type: string
+                  env:
+                    description: env holds extra environment variables for the injected
+                      agent.
+                    items:
+                      description: EnvVar represents an environment variable present
+                        in a Container.
+                      properties:
+                        name:
+                          description: |-
+                            Name of the environment variable.
+                            May consist of any printable ASCII characters except '='.
+                          type: string
+                        value:
+                          description: |-
+                            Variable references $(VAR_NAME) are expanded
+                            using the previously defined environment variables in the container and
+                            any service environment variables. If a variable cannot be resolved,
+                            the reference in the input string will be unchanged. Double $$ are reduced
+                            to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e.
+                            "$$(VAR_NAME)" will produce the string literal "$(VAR_NAME)".
+                            Escaped references will never be expanded, regardless of whether the variable
+                            exists or not.
+                            Defaults to "".
+                          type: string
+                        valueFrom:
+                          description: Source for the environment variable's value.
+                            Cannot be used if value is not empty.
+                          properties:
+                            configMapKeyRef:
+                              description: Selects a key of a ConfigMap.
+                              properties:
+                                key:
+                                  description: |-
+                                    The key to select from the ConfigMap's Data field.
+                                    Keys in the BinaryData field are not currently propagated to container env vars.
+                                  type: string
+                                name:
+                                  default: ""
+                                  description: |-
+                                    Name of the referent.
+                                    This field is effectively required, but due to backwards compatibility is
+                                    allowed to be empty. Instances of this type with an empty value here are
+                                    almost certainly wrong.
+                                    More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                  type: string
+                                optional:
+                                  description: Specify whether the ConfigMap or its
+                                    key must be defined
+                                  type: boolean
+                              required:
+                              - key
+                              type: object
+                              x-kubernetes-map-type: atomic
+                            fieldRef:
+                              description: |-
+                                Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+                                spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
+                              properties:
+                                apiVersion:
+                                  description: Version of the schema the FieldPath
+                                    is written in terms of, defaults to "v1".
+                                  type: string
+                                fieldPath:
+                                  description: Path of the field to select in the
+                                    specified API version.
+                                  type: string
+                              required:
+                              - fieldPath
+                              type: object
+                              x-kubernetes-map-type: atomic
+                            fileKeyRef:
+                              description: |-
+                                FileKeyRef selects a key of the env file.
+                                Requires the EnvFiles feature gate to be enabled.
+                              properties:
+                                key:
+                                  description: |-
+                                    The key within the env file. An invalid key will prevent the pod from starting.
+                                    The keys defined within a source may consist of any printable ASCII characters except '='.
+                                    During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
+                                  type: string
+                                optional:
+                                  default: false
+                                  description: |-
+                                    Specify whether the file or its key must be defined. If the file or key
+                                    does not exist, then the env var is not published.
+                                    If optional is set to true and the specified key does not exist,
+                                    the environment variable will not be set in the Pod's containers.
+
+                                    If optional is set to false and the specified key does not exist,
+                                    an error will be returned during Pod creation.
+                                  type: boolean
+                                path:
+                                  description: |-
+                                    The path within the volume from which to select the file.
+                                    Must be relative and may not contain the '..' path or start with '..'.
+                                  type: string
+                                volumeName:
+                                  description: The name of the volume mount containing
+                                    the env file.
+                                  type: string
+                              required:
+                              - key
+                              - path
+                              - volumeName
+                              type: object
+                              x-kubernetes-map-type: atomic
+                            resourceFieldRef:
+                              description: |-
+                                Selects a resource of the container: only resources limits and requests
+                                (limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
+                              properties:
+                                containerName:
+                                  description: 'Container name: required for volumes,
+                                    optional for env vars'
+                                  type: string
+                                divisor:
+                                  anyOf:
+                                  - type: integer
+                                  - type: string
+                                  description: Specifies the output format of the
+                                    exposed resources, defaults to "1"
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                resource:
+                                  description: 'Required: resource to select'
+                                  type: string
+                              required:
+                              - resource
+                              type: object
+                              x-kubernetes-map-type: atomic
+                            secretKeyRef:
+                              description: Selects a key of a secret in the pod's
+                                namespace
+                              properties:
+                                key:
+                                  description: The key of the secret to select from.  Must
+                                    be a valid secret key.
+                                  type: string
+                                name:
+                                  default: ""
+                                  description: |-
+                                    Name of the referent.
+                                    This field is effectively required, but due to backwards compatibility is
+                                    allowed to be empty. Instances of this type with an empty value here are
+                                    almost certainly wrong.
+                                    More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                  type: string
+                                optional:
+                                  description: Specify whether the Secret or its key
+                                    must be defined
+                                  type: boolean
+                              required:
+                              - key
+                              type: object
+                              x-kubernetes-map-type: atomic
+                          type: object
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                type: object
+              logs:
+                default: {}
+                description: logs configures log collection.
+                properties:
+                  enabled:
+                    default: true
+                    description: enabled turns log collection on or off.
+                    type: boolean
+                  minSeverity:
+                    description: minSeverity drops logs below this level. Logs with
+                      no recognizable level are kept.
+                    enum:
+                    - Trace
+                    - Debug
+                    - Info
+                    - Warn
+                    - Error
+                    - Fatal
+                    type: string
+                  source:
+                    default: Stdout
+                    description: source is Stdout to read container output, or OTLP
+                      to use logs exported by the agent or SDK.
+                    enum:
+                    - Stdout
+                    - OTLP
+                    type: string
+                type: object
+              metrics:
+                default: {}
+                description: metrics configures metric collection.
+                properties:
+                  enabled:
+                    default: true
+                    description: enabled turns metric collection on or off.
+                    type: boolean
+                  exclude:
+                    description: exclude lists metric names to drop. Takes priority
+                      over include.
+                    items:
+                      minLength: 1
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: set
+                  include:
+                    description: include lists extra metric names to keep.
+                    items:
+                      minLength: 1
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: set
+                  interval:
+                    default: 60s
+                    description: interval is how often apps export metrics, in seconds
+                      (s), minutes (m) or hours (h).
+                    maxLength: 16
+                    pattern: ^[1-9][0-9]*[smh]$
+                    type: string
+                  resourceAttributes:
+                    additionalProperties:
+                      type: string
+                    description: resourceAttributes are extra labels for every metric,
+                      such as team or environment.
+                    maxProperties: 64
+                    type: object
+                    x-kubernetes-validations:
+                    - message: resourceAttributes keys must not be empty
+                      rule: self.all(key, key != '')
+                  useStandardMetrics:
+                    default: true
+                    description: |-
+                      useStandardMetrics keeps only the standard metrics for the application type, plus include.
+                      When false, everything the agent emits is kept.
+                    type: boolean
+                type: object
             type: object
           status:
             description: status defines the observed state of OpenTelemetryPolicy
             properties:
               conditions:
                 description: |-
-                  conditions represent the current state of the OpenTelemetryPolicy resource.
-                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
-
-                  Standard condition types include:
-                  - "Available": the resource is fully functional
-                  - "Progressing": the resource is being created or updated
-                  - "Degraded": the resource failed to reach or maintain its desired state
-
+                  conditions represent the current state of the policy: one per component, plus an overall Ready.
                   The status of each condition is one of True, False, or Unknown.
                 items:
                   description: Condition contains details for one aspect of the current
@@ -117,6 +750,91 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              grafanaURL:
+                description: grafanaURL is the address of Grafana.
+                type: string
+              infrastructure:
+                description: infrastructure shows whether each component was installed
+                  or reused, and its address.
+                properties:
+                  certManager:
+                    description: certManager is the observed state of cert-manager.
+                    properties:
+                      endpoint:
+                        description: endpoint is the address of the component.
+                        type: string
+                      origin:
+                        description: origin is Installed if this policy installed
+                          the component, or Existing if it is reused.
+                        enum:
+                        - Installed
+                        - Existing
+                        type: string
+                    type: object
+                  grafana:
+                    description: grafana is the observed state of Grafana.
+                    properties:
+                      endpoint:
+                        description: endpoint is the address of the component.
+                        type: string
+                      origin:
+                        description: origin is Installed if this policy installed
+                          the component, or Existing if it is reused.
+                        enum:
+                        - Installed
+                        - Existing
+                        type: string
+                    type: object
+                  loki:
+                    description: loki is the observed state of Loki.
+                    properties:
+                      endpoint:
+                        description: endpoint is the address of the component.
+                        type: string
+                      origin:
+                        description: origin is Installed if this policy installed
+                          the component, or Existing if it is reused.
+                        enum:
+                        - Installed
+                        - Existing
+                        type: string
+                    type: object
+                  openTelemetryOperator:
+                    description: openTelemetryOperator is the observed state of the
+                      OpenTelemetry Operator.
+                    properties:
+                      endpoint:
+                        description: endpoint is the address of the component.
+                        type: string
+                      origin:
+                        description: origin is Installed if this policy installed
+                          the component, or Existing if it is reused.
+                        enum:
+                        - Installed
+                        - Existing
+                        type: string
+                    type: object
+                  prometheus:
+                    description: prometheus is the observed state of Prometheus.
+                    properties:
+                      endpoint:
+                        description: endpoint is the address of the component.
+                        type: string
+                      origin:
+                        description: origin is Installed if this policy installed
+                          the component, or Existing if it is reused.
+                        enum:
+                        - Installed
+                        - Existing
+                        type: string
+                    type: object
+                type: object
+              matchedWorkloads:
+                description: matchedWorkloads is the number of workloads using the
+                  policy.
+                format: int32
+                minimum: 0
+                type: integer
             type: object
         required:
         - spec

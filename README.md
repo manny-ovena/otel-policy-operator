@@ -2,7 +2,7 @@
 
 A Kubernetes operator that sends an application's metrics and logs to Grafana when you add a label to it.
 
-> **Status: design stage.** The API and controller are scaffolds. Unless a section says otherwise, the behavior described here is planned and does not work yet. See [Milestones](#milestones) for the order of work.
+> **Status: design stage.** The policy API is defined, but the controller is still a scaffold. Unless a section says otherwise, the behavior described here is planned and does not work yet. See [Milestones](#milestones) for the order of work.
 
 ## Description
 
@@ -29,7 +29,7 @@ metadata:
   name: standard
 spec:
   instrumentation:
-    applicationType: aspnetcore
+    defaultApplicationType: aspnetcore
 ```
 
 **2. An app team labels a Deployment**, in any namespace, with the name of the policy:
@@ -115,7 +115,7 @@ All properties are under `spec`. Secrets are read from `infrastructure.namespace
 
 | Property | Default | Description |
 | --- | --- | --- |
-| `instrumentation.applicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
+| `instrumentation.defaultApplicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
 | `instrumentation.env` | None | Extra environment variables for the injected agent |
 | `collector.replicas` | `1` | Number of collector replicas |
 | `collector.resources` | Set by the operator | CPU and memory requests and limits |
@@ -164,7 +164,7 @@ spec:
       adminSecretRef:
         name: grafana-admin
   instrumentation:
-    applicationType: aspnetcore
+    defaultApplicationType: aspnetcore
   collector:
     replicas: 2
   metrics:

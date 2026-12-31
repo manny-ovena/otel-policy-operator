@@ -6,4 +6,5 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
   name: opentelemetrypolicy-sample
 spec:
-  # TODO(user): Add fields here
+  instrumentation:
+    defaultApplicationType: aspnetcore
