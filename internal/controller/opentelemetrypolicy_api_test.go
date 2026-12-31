@@ -17,6 +17,8 @@ limitations under the License.
 package controller
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -141,6 +143,9 @@ dashboards:
 		Entry("a Grafana ingress",
 			`infrastructure: {grafana: {ingress: {host: grafana.example.com, className: nginx, tlsSecretName: tls}}}`),
 		Entry("a chart version with a v prefix", `infrastructure: {certManager: {version: v1.2.3-rc.1}}`),
+		Entry("a chart version with a pre-release and build metadata",
+			`infrastructure: {certManager: {version: 1.2.3-alpha.1+ef365}}`),
+		Entry("a namespace of 63 characters", `infrastructure: {namespace: `+strings.Repeat("a", 63)+`}`),
 		Entry("agent variables and collector resources", `
 instrumentation: {env: [{name: A, value: "1"}, {name: B, value: "2"}]}
 collector: {resources: {requests: {cpu: 100m}, limits: {memory: 1Gi}}}`),
@@ -152,8 +157,16 @@ collector: {resources: {requests: {cpu: 100m}, limits: {memory: 1Gi}}}`),
 		Expect(err).To(MatchError(ContainSubstring(field)))
 	},
 		Entry("an invalid namespace", `infrastructure: {namespace: Not_Valid}`, "infrastructure.namespace"),
+		Entry("a namespace of 64 characters",
+			`infrastructure: {namespace: `+strings.Repeat("a", 64)+`}`, "infrastructure.namespace"),
+		Entry("a namespace ending in a dash", `infrastructure: {namespace: team-}`, "infrastructure.namespace"),
+		Entry("a namespace with a dot", `infrastructure: {namespace: team.a}`, "infrastructure.namespace"),
 		Entry("an unknown mode", `infrastructure: {loki: {mode: Never}}`, "loki.mode"),
 		Entry("an incomplete version", `infrastructure: {loki: {version: "1.2"}}`, "loki.version"),
+		Entry("a version range", `infrastructure: {loki: {version: ^1.2.0}}`, "loki.version"),
+		Entry("an empty pre-release identifier", `infrastructure: {loki: {version: 1.2.3-a..b}}`, "loki.version"),
+		Entry("a pre-release number with a leading zero", `infrastructure: {loki: {version: 1.2.3-01}}`, "loki.version"),
+		Entry("an empty build identifier", `infrastructure: {loki: {version: 1.2.3+a..b}}`, "loki.version"),
 		Entry("values that are not an object", `infrastructure: {loki: {values: text}}`, "loki.values"),
 		Entry("an endpoint without a scheme",
 			`infrastructure: {loki: {endpoint: loki.example.com}}`, "loki.endpoint"),

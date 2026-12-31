@@ -110,10 +110,11 @@ type Component struct {
 	// +kubebuilder:default=Auto
 	Mode InstallMode `json:"mode,omitempty"`
 
-	// version is the Helm chart version to install. Defaults to the version pinned by the operator release.
+	// version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
+	// Defaults to the version pinned by the operator release.
 	// +optional
 	// +kubebuilder:validation:MaxLength=128
-	// +kubebuilder:validation:Pattern=`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`
+	// +kubebuilder:validation:Pattern=`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$`
 	Version string `json:"version,omitempty"`
 
 	// values are extra Helm values for the installation. Do not put credentials here.
@@ -241,6 +242,7 @@ type Ingress struct {
 type ApplicationType string
 
 const (
+	// ApplicationTypeASPNETCore is a superset of ApplicationTypeDotNet.
 	ApplicationTypeASPNETCore ApplicationType = "aspnetcore"
 	ApplicationTypeDotNet     ApplicationType = "dotnet"
 	ApplicationTypeJava       ApplicationType = "java"

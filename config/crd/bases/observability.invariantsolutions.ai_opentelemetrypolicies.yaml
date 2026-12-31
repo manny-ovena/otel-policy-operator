@@ -158,10 +158,11 @@ spec:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
                       version:
-                        description: version is the Helm chart version to install.
+                        description: |-
+                          version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
                           Defaults to the version pinned by the operator release.
                         maxLength: 128
-                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$
                         type: string
                     type: object
                   grafana:
@@ -241,10 +242,11 @@ spec:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
                       version:
-                        description: version is the Helm chart version to install.
+                        description: |-
+                          version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
                           Defaults to the version pinned by the operator release.
                         maxLength: 128
-                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$
                         type: string
                     type: object
                     x-kubernetes-validations:
@@ -312,10 +314,11 @@ spec:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
                       version:
-                        description: version is the Helm chart version to install.
+                        description: |-
+                          version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
                           Defaults to the version pinned by the operator release.
                         maxLength: 128
-                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$
                         type: string
                     type: object
                   namespace:
@@ -344,10 +347,11 @@ spec:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
                       version:
-                        description: version is the Helm chart version to install.
+                        description: |-
+                          version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
                           Defaults to the version pinned by the operator release.
                         maxLength: 128
-                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$
                         type: string
                     type: object
                   prometheus:
@@ -412,10 +416,11 @@ spec:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
                       version:
-                        description: version is the Helm chart version to install.
+                        description: |-
+                          version is the exact Helm chart version to install: a full SemVer 2 version, optionally prefixed with v.
                           Defaults to the version pinned by the operator release.
                         maxLength: 128
-                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$
+                        pattern: ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$
                         type: string
                       writeMode:
                         default: RemoteWrite
