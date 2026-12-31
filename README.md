@@ -115,7 +115,7 @@ All properties are under `spec`. Secrets are read from `infrastructure.namespace
 
 | Property | Default | Description |
 | --- | --- | --- |
-| `instrumentation.applicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
+| `instrumentation.defaultApplicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
 | `instrumentation.env` | None | Extra environment variables for the injected agent |
 | `collector.replicas` | `1` | Number of collector replicas |
 | `collector.resources` | Set by the operator | CPU and memory requests and limits |
