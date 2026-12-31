@@ -88,48 +88,48 @@ To remove a component, uninstall it yourself once you know that nothing else use
 
 ## Policy properties
 
-All properties are under `spec`. Secrets are read from `infrastructure.namespace`.
+All properties are under `spec`. No property is required in every policy; a few are required in the situations noted in the tables. Secrets are read from `infrastructure.namespace`.
 
 ### `infrastructure`
 
 `<component>` is one of `certManager`, `openTelemetryOperator`, `prometheus`, `loki` or `grafana`.
 
-| Property | Default | Description |
-| --- | --- | --- |
-| `namespace` | `observability` | Where components and collectors are installed |
-| `<component>.mode` | `Auto` | `Auto` reuses the component if found and installs it if not. `Existing` never installs it |
-| `<component>.version` | Pinned per operator release | Helm chart version to install |
-| `<component>.values` | None | Extra Helm values for the installation |
-| `prometheus.endpoint`, `loki.endpoint`, `grafana.endpoint` | Discovered | Address of an existing component |
-| `prometheus.authSecretRef`, `loki.authSecretRef`, `grafana.authSecretRef` | None | Credentials for an existing component |
-| `prometheus.writeMode` | `RemoteWrite` | `RemoteWrite` sends metrics to Prometheus. `Scrape` has Prometheus collect them through a ServiceMonitor |
-| `prometheus.retention`, `loki.retention` | `15d` | How long data is kept |
-| `prometheus.storageSize`, `loki.storageSize` | `20Gi` | Persistent volume size |
-| `prometheus.storageClassName`, `loki.storageClassName` | Cluster default | Storage class for the volume |
-| `grafana.adminSecretRef` | Generated | Administrator credentials |
-| `grafana.ingress` | Disabled | Exposes Grafana outside the cluster |
+| Property | Default | Required | Validation | Description |
+| --- | --- | --- | --- | --- |
+| `namespace` | `observability` | No | Valid namespace name: lowercase letters, digits and `-`, up to 63 characters | Where components and collectors are installed |
+| `<component>.mode` | `Auto` | No | `Auto` or `Existing` | `Auto` reuses the component if found and installs it if not. `Existing` never installs it |
+| `<component>.version` | Pinned per operator release | No | Semantic version, such as `1.2.3` or `v1.2.3` | Helm chart version to install |
+| `<component>.values` | None | No | YAML object | Extra Helm values for the installation |
+| `prometheus.endpoint`, `loki.endpoint`, `grafana.endpoint` | Discovered | Conditional: if the component is outside the cluster or cannot be discovered | `http://` or `https://` URL | Address of an existing component |
+| `prometheus.authSecretRef`, `loki.authSecretRef`, `grafana.authSecretRef` | None | Conditional: if the existing component needs credentials. Always for an existing Grafana | `name` is required and must be a valid Secret name | Credentials for an existing component |
+| `prometheus.writeMode` | `RemoteWrite` | No | `RemoteWrite` or `Scrape` | `RemoteWrite` sends metrics to Prometheus. `Scrape` has Prometheus collect them through a ServiceMonitor |
+| `prometheus.retention`, `loki.retention` | `15d` | No | Whole number of days, weeks or years, such as `15d`, `2w` or `1y` | How long data is kept |
+| `prometheus.storageSize`, `loki.storageSize` | `20Gi` | No | Kubernetes quantity greater than 0, such as `20Gi` | Persistent volume size |
+| `prometheus.storageClassName`, `loki.storageClassName` | Cluster default | No | Valid StorageClass name | Storage class for the volume |
+| `grafana.adminSecretRef` | Generated | No | `name` is required and must be a valid Secret name | Administrator credentials |
+| `grafana.ingress` | Disabled | No | `host` is required. `className` and `tlsSecretName` are optional. All must be valid DNS names | Exposes Grafana outside the cluster on `host`. Omitting `className` uses the default IngressClass, and omitting `tlsSecretName` leaves TLS off |
 
 `version`, `values`, `retention`, the storage settings, `adminSecretRef` and `ingress` apply only to components this policy installs.
 
 ### Telemetry
 
-| Property | Default | Description |
-| --- | --- | --- |
-| `instrumentation.defaultApplicationType` | None | Default [application type](#application-types). Required unless every labeled app sets its own |
-| `instrumentation.env` | None | Extra environment variables for the injected agent |
-| `collector.replicas` | `1` | Number of collector replicas |
-| `collector.resources` | Set by the operator | CPU and memory requests and limits |
-| `metrics.enabled` | `true` | Collects metrics |
-| `metrics.interval` | `60s` | How often apps export metrics |
-| `metrics.useStandardMetrics` | `true` | Keeps only the standard metrics for the application type, plus `include`. When `false`, keeps everything the agent emits |
-| `metrics.include` | None | Extra metric names to keep |
-| `metrics.exclude` | None | Metric names to drop. Takes priority over `include` |
-| `metrics.resourceAttributes` | None | Extra labels for every metric, such as team or environment |
-| `logs.enabled` | `true` | Collects logs |
-| `logs.source` | `Stdout` | `Stdout` reads container output through a collector on each node and works for any language. `OTLP` uses logs exported by the agent or SDK |
-| `logs.minSeverity` | None | Drops logs below this level. Logs with no recognizable level are kept |
-| `dashboards.enabled` | `true` | Creates Grafana dashboards |
-| `dashboards.folder` | `OpenTelemetry` | Grafana folder for the dashboards |
+| Property | Default | Required | Validation | Description |
+| --- | --- | --- | --- | --- |
+| `instrumentation.defaultApplicationType` | None | Conditional: unless every labeled app sets its own | `aspnetcore`, `dotnet`, `java`, `nodejs`, `python` or `sdk` | Default [application type](#application-types) |
+| `instrumentation.env` | None | No | List of Kubernetes environment variables with unique names | Extra environment variables for the injected agent |
+| `collector.replicas` | `1` | No | Integer, at least 1 | Number of collector replicas |
+| `collector.resources` | Set by the operator | No | Kubernetes resource requirements. Requests cannot exceed limits | CPU and memory requests and limits |
+| `metrics.enabled` | `true` | No | Boolean | Collects metrics |
+| `metrics.interval` | `60s` | No | Whole number of seconds, minutes or hours, such as `60s` or `5m` | How often apps export metrics |
+| `metrics.useStandardMetrics` | `true` | No | Boolean | Keeps only the standard metrics for the application type, plus `include`. When `false`, keeps everything the agent emits |
+| `metrics.include` | None | No | List of unique, non-empty names | Extra metric names to keep |
+| `metrics.exclude` | None | No | List of unique, non-empty names | Metric names to drop. Takes priority over `include` |
+| `metrics.resourceAttributes` | None | No | Map of strings with non-empty keys, up to 64 entries | Extra labels for every metric, such as team or environment |
+| `logs.enabled` | `true` | No | Boolean | Collects logs |
+| `logs.source` | `Stdout` | No | `Stdout` or `OTLP` | `Stdout` reads container output through a collector on each node and works for any language. `OTLP` uses logs exported by the agent or SDK |
+| `logs.minSeverity` | None | No | `Trace`, `Debug`, `Info`, `Warn`, `Error` or `Fatal` | Drops logs below this [OpenTelemetry severity](https://opentelemetry.io/docs/specs/otel/logs/data-model/#field-severitynumber). Logs with no recognizable level are kept |
+| `dashboards.enabled` | `true` | No | Boolean | Creates Grafana dashboards |
+| `dashboards.folder` | `OpenTelemetry` | No | Non-empty string | Grafana folder for the dashboards |
 
 ### Status
 
@@ -176,7 +176,7 @@ spec:
     resourceAttributes:
       environment: production
   logs:
-    minSeverity: Warning
+    minSeverity: Warn
   dashboards:
     folder: Production
 ```
